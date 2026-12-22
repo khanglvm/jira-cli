@@ -17,6 +17,7 @@ jira-cli profile remove work
 - `profile list` and `profile show` hide the password.
 - `profile test [id]` signs in and prints the Jira user.
 - `profile remove <id>` deletes the profile and its keychain entry. Add `--keep-secret` to leave the keychain entry in place.
+- `profile preflight <id> --cmd <exe> [args...]` sets an optional connectivity/VPN gate that the runtime daemon checks before polling (`--expect-exit`, `--needs-user-exit`, `--cooldown-ms`, `--timeout-ms`, or `--clear`).
 
 Optional `profile add` flags: `--name`, `--description`, `--keyword <csv>` for routing keywords, `--api-version` (default `2`) and `--supplementary-characters`. Because `profile add` replaces the whole profile, repeat every flag you still want when you update one.
 

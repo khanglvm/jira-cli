@@ -1,0 +1,47 @@
+[package]
+name = "jira-cli"
+version = "0.3.0"
+edition = "2024"
+description = "Fast, reliable Rust CLI and instant-event runtime service for Jira Server 7.x REST API"
+license = "MIT"
+repository = "https://github.com/khanglvm/jira-cli"
+
+[lib]
+name = "jira_cli"
+path = "src/lib.rs"
+
+[[bin]]
+name = "jira-cli"
+path = "src/main.rs"
+
+[dependencies]
+axum = { version = "0.8", features = ["json", "tokio"] }
+base64 = "0.22"
+chrono = { version = "0.4", features = ["serde"] }
+chrono-tz = "0.10"
+clap = { version = "4.5", features = ["derive", "env"] }
+futures = "0.3"
+hex = "0.4"
+http-body-util = "0.1"
+hyper = { version = "1", features = ["client", "http1"] }
+hyper-util = { version = "0.1", features = ["tokio"] }
+keyring = { version = "3", features = ["apple-native", "windows-native", "sync-secret-service"] }
+regex = "1.11"
+reqwest = { version = "0.12", default-features = false, features = ["json", "multipart", "rustls-tls-native-roots", "gzip", "http2", "stream"] }
+rusqlite = { version = "0.32", features = ["bundled"] }
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+sha2 = "0.10"
+tokio = { version = "1", features = ["full"] }
+tokio-stream = { version = "0.1", features = ["sync"] }
+url = "2.5"
+
+[dev-dependencies]
+tempfile = "3"
+
+[profile.release]
+opt-level = 3
+lto = "thin"
+codegen-units = 1
+strip = true
+panic = "abort"

@@ -15,8 +15,10 @@ These work on every command, before or after the command name.
 | `--tmp-dir <path>` | `~/.cache/jira-cli/tmp` | Where temp results go |
 | `--cache-dir <path>` | `~/.cache/jira-cli` | User cache folder |
 | `--cache-ttl-days <n>` | `30` | How long cached users last |
-| `--no-cache` | cache on | Skip the user cache |
+| `--no-cache` | cache on | Skip the local response/user cache (still reuses the daemon TLS pool) |
 | `--pretty` | off | Indent the JSON |
+| `--direct` | off | Bypass a running daemon and connect directly to Jira |
+| `--daemon-socket <path>` | `~/.cache/jira-cli/daemon.sock` | Explicit runtime daemon Unix socket |
 | `-V, --version` | | Print the version |
 | `-h, --help` | | Print help |
 
@@ -112,11 +114,31 @@ Options by command:
 | Command | What it does |
 | --- | --- |
 | `invoke <tool>` | Run one tool. Options: `--args <json>`, `--args-file <path>`, `--stdin`, `--perform-action` |
-| `batch` | Run several tools in one process. Options: `--ops <json>`, `--ops-file <path>`, `--stdin`, `--perform-action` |
+| `batch` | Run several tools in one process (reads run in parallel by default). Options: `--ops <json>`, `--ops-file <path>`, `--stdin`, `--perform-action`, `--concurrency <n>` (default `6`), `--sequential` |
 | `tools list` | Print every tool contract |
 | `tools help [tool]` | Print one tool contract, or all |
 
 See the [Tool reference](tools.md).
+
+## Runtime service, events, hooks, and workflows
+
+See [Runtime service and live events](runtime.md) for full details and payload shapes.
+
+| Command | What it does |
+| --- | --- |
+| `daemon start [--foreground] [--http <addr>] [--http-token <tok>]` | Start the persistent runtime daemon on Unix socket (and optional loopback HTTP/SSE) |
+| `daemon stop \| status \| health \| ping \| poke \| reload` | Control, inspect, poke, or reload the running daemon |
+| `events subscribe <id>` | Create or update a durable subscription (`--projects`, `--keys`, `--jql`, `--extra-fields`, `--event-types`, `--filter-json`, `--interval-ms`, `--sweep-ms`, `--emit-initial`) |
+| `events unsubscribe <id>` / `events subscriptions` | Remove or list subscriptions |
+| `events poll` | Fast local poll from SQLite (`--after-seq`, `--consumer`, `--subscription`, `--issue`, `--since`, `--event-types`, `--limit`, `--auto-ack`) |
+| `events ack <consumer> <seq>` | Advance a named consumer cursor |
+| `events stream` | Stream live NDJSON events with replay (`--after-seq`, `--consumer`, `--subscription`, `--issue`, `--event-types`, `--max-events`, `--timeout-secs`) |
+| `events changed --since <iso>` | Fast local changed-key query (`--projects`, `--also`, `--max-stale-ms`) with `fresh` flag |
+| `events snapshots <keys...>` | Fast local hydrated raw Jira issue snapshots (`--max-stale-ms`) |
+| `hooks add <id> --kind <exec\|http\|jsonl>` | Attach a push hook (`--subscription`, `--command`, `--cwd`, `--url`, `--method`, `--header`, `--secret`, `--static-body`, `--path`, `--filter-json`, `--event-types`, `--debounce-ms`, `--max-batch`, `--timeout-ms`, `--max-retries`) |
+| `hooks list \| remove <id> \| test <id> \| replay <id>` | Inspect, remove, test, or replay hooks |
+| `workflow apply (-f <file> \| --stdin)` | Idempotently apply a JSON manifest of subscriptions and hooks |
+| `workflow export` | Export active subscriptions and hooks as JSON |
 
 ## Temp file commands
 
@@ -135,5 +157,6 @@ See the [Tool reference](tools.md).
 | `JIRA_CLI_TMP_DIR` | Temp results folder |
 | `JIRA_CLI_KEYCHAIN_MODE` | `required` (default), `optional` or `disabled` |
 | `JIRA_CLI_KEYCHAIN_SERVICE` | Keychain service name, default `com.khanglvm.jira-cli` |
+| `JIRA_CLI_DAEMON_SOCKET` | Override runtime daemon Unix socket path |
 
 Each has an older `JIRA_AGENT_*` twin that is used when the `JIRA_CLI_*` variable is unset, except the keychain service name. `JIRA_USERNAME` and `JIRA_PASSWORD` are not read by jira-cli; they are only a convention for passing values to `profile add`.

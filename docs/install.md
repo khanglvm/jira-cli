@@ -1,15 +1,21 @@
 # Install
 
-Install jira-cli from npm, then save a profile that holds your Jira address and login. It needs Node.js 18.17 or newer and an account on a Jira Server.
+Build or install the Rust `jira-cli` binary, then save a profile with your Jira address and login. It works on macOS, Linux, and Windows against self-hosted Jira Server 7.x.
+
+## Build from source (Rust)
+
+Requires Rust 1.85+ (`cargo`):
 
 ```sh
-npm install -g @khanglvm/jira-cli
+cargo install --path .
 jira-cli --version
 ```
 
+You can also place the compiled binary in `~/.local/bin/jira-cli` (and symlink `jira-agent` to `jira-cli`).
+
 ## Connect to Jira
 
-Put your Jira username and password in environment variables, then add a profile. Replace the example address with your own Jira URL.
+Put your Jira username and password in environment variables, then add a profile. Replace the example address with your Jira URL:
 
 ```sh
 export JIRA_USERNAME=your-username
@@ -22,7 +28,7 @@ jira-cli profile add work \
   --default
 ```
 
-`profile add` saves the profile to `~/.config/jira-cli/config.json` and puts the password in your OS keychain, so the config file holds no secret. Keep credentials out of source files and chat messages.
+`profile add` saves the profile to `~/.config/jira-cli/config.json` (mode `0600`) and stores the password in your OS keychain by default. Keep credentials out of source files and chat messages.
 
 Check that the login works:
 
@@ -30,9 +36,20 @@ Check that the login works:
 jira-cli profile test
 ```
 
-It prints the Jira user you signed in as. `jira-cli profile list` shows every saved profile, with the password hidden.
+It prints the Jira user you signed in as. `jira-cli profile list` shows saved profiles with passwords hidden.
 
-If the keychain is not available, for example on a headless server, see [Profiles and storage](profiles.md) for the fallback modes.
+If the keychain is not available on a headless host, see [Profiles and storage](profiles.md) for fallback modes.
+
+## Optional: start the runtime service
+
+To enable warm connection pooling, single-flight read deduplication, and near-real-time event subscriptions:
+
+```sh
+jira-cli daemon start
+jira-cli daemon status
+```
+
+See [Runtime service and live events](runtime.md) for subscriptions, hooks, and workflow manifests.
 
 ## Next steps
 

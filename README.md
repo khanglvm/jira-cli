@@ -1,31 +1,32 @@
 # jira-cli
 
 <!-- docs:begin index.md -->
-jira-cli is a command line tool for self-hosted Jira Server. It lists your tickets, shows one, searches with JQL, adds comments and screenshots, and moves a ticket through its workflow, all from the terminal.
+jira-cli is a fast Rust command line tool and optional runtime service for self-hosted Jira Server. It lists your tickets, shows issues, searches with JQL, retrieves complete release boards, adds comments and screenshots, moves workflow states, and streams near-real-time Jira Server 7.x events.
 
-It targets Jira Server 7.x and REST API v2. Each command runs as a short process that calls Jira directly and prints JSON, so the same commands work for you, for scripts and for AI coding agents, with no MCP server to run. Changes are dry runs until you add `--perform-action`, so you can read the proposed action before anything is sent.
+It targets Jira Server 7.x and REST API v2. Every command prints JSON, so the same interface works for terminal use, scripts, local services, and AI coding agents. Changes are dry runs until you pass `--perform-action`, so you can inspect the proposed action before anything is sent.
 
 This is an independent project, not an official Atlassian tool.
 
 ### What you can do
 
-- See your open issues with `mine`, or search by JQL and common filters with `search`.
-- Read one issue with `show`, or a whole project release with `release`.
-- Create issues, assign people, move tickets, edit labels, log work, and link, watch or vote.
-- Comment with attached files or inline screenshots.
-- Keep several Jira accounts as named profiles and switch between them.
+- List open issues with `mine`, or search by JQL and filters with `search`.
+- Read one issue with `show`, or a complete project release with `release`.
+- Create issues, assign people, move tickets, edit labels, log work, and link, watch, or vote.
+- Comment with attached files or inline screenshots, including numeric entity encoding for 3-byte UTF-8 Jira databases.
+- Run `jira-cli daemon start` for warm TLS connection pooling, single-flight read deduplication, and near-real-time Jira Server 7.x event streaming, push hooks (`exec`, `http`, `jsonl`), and declarative workflow manifests (`workflow apply`).
 
 ### Where to go next
 
 | You want to | Read |
 | --- | --- |
-| Install the tool and connect to Jira | [Install](docs/install.md) |
+| Install the binary and connect to Jira | [Install](docs/install.md) |
 | Run your first commands | [Quickstart](docs/quickstart.md) |
 | Find and read tickets | [Find and read tickets](docs/tickets.md) |
 | Create, assign, move or label tickets | [Change tickets](docs/changes.md) |
 | Comment, attach files or post screenshots | [Comments and attachments](docs/comments.md) |
 | Get every issue in a project version | [Release boards](docs/releases.md) |
-| Use more than one Jira account, or fix emoji errors | [Profiles and storage](docs/profiles.md) |
+| Run the daemon, stream live events, or build hook workflows | [Runtime service and live events](docs/runtime.md) |
+| Use more than one Jira account, preflight gates, or emoji settings | [Profiles and storage](docs/profiles.md) |
 | Look up a command or option | [Command reference](docs/commands.md) |
 | Call any Jira tool by name | [Tool reference](docs/tools.md) |
 | Set it up for a coding agent | [Use with coding agents](docs/agents.md) |
@@ -36,16 +37,22 @@ The older `jira-agent` command is an alias for `jira-cli`.
 ## Install and connect
 
 <!-- docs:begin install.md -->
-Install jira-cli from npm, then save a profile that holds your Jira address and login. It needs Node.js 18.17 or newer and an account on a Jira Server.
+Build or install the Rust `jira-cli` binary, then save a profile with your Jira address and login. It works on macOS, Linux, and Windows against self-hosted Jira Server 7.x.
+
+### Build from source (Rust)
+
+Requires Rust 1.85+ (`cargo`):
 
 ```sh
-npm install -g @khanglvm/jira-cli
+cargo install --path .
 jira-cli --version
 ```
 
+You can also place the compiled binary in `~/.local/bin/jira-cli` (and symlink `jira-agent` to `jira-cli`).
+
 ### Connect to Jira
 
-Put your Jira username and password in environment variables, then add a profile. Replace the example address with your own Jira URL.
+Put your Jira username and password in environment variables, then add a profile. Replace the example address with your Jira URL:
 
 ```sh
 export JIRA_USERNAME=your-username
@@ -58,7 +65,7 @@ jira-cli profile add work \
   --default
 ```
 
-`profile add` saves the profile to `~/.config/jira-cli/config.json` and puts the password in your OS keychain, so the config file holds no secret. Keep credentials out of source files and chat messages.
+`profile add` saves the profile to `~/.config/jira-cli/config.json` (mode `0600`) and stores the password in your OS keychain by default. Keep credentials out of source files and chat messages.
 
 Check that the login works:
 
@@ -66,9 +73,20 @@ Check that the login works:
 jira-cli profile test
 ```
 
-It prints the Jira user you signed in as. `jira-cli profile list` shows every saved profile, with the password hidden.
+It prints the Jira user you signed in as. `jira-cli profile list` shows saved profiles with passwords hidden.
 
-If the keychain is not available, for example on a headless server, see [Profiles and storage](docs/profiles.md) for the fallback modes.
+If the keychain is not available on a headless host, see [Profiles and storage](docs/profiles.md) for fallback modes.
+
+### Optional: start the runtime service
+
+To enable warm connection pooling, single-flight read deduplication, and near-real-time event subscriptions:
+
+```sh
+jira-cli daemon start
+jira-cli daemon status
+```
+
+See [Runtime service and live events](docs/runtime.md) for subscriptions, hooks, and workflow manifests.
 
 ### Next steps
 

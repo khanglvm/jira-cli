@@ -1,9 +1,5 @@
 node_modules/
-npm-debug.log*
+target/
 .DS_Store
-.env
-.env.*
-!.env.example
-coverage/
-dist/
-tmp/
+*.log
+*.tmp

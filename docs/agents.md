@@ -64,9 +64,14 @@ All pages as one plain-text file: https://docs.khangle.dev/jira-cli/llms-full.tx
 | Upload files | `jira-cli attach PROJ-123 a.png b.txt --perform-action` |
 | Watch, vote | `jira-cli watch PROJ-123 --perform-action`, `jira-cli vote PROJ-123 --perform-action` (`--remove` undoes) |
 | Boards and sprints | `jira-cli boards --project PROJ`, `jira-cli sprints <boardId> --state active` |
+| Start runtime daemon | `jira-cli daemon start` (`daemon status`, `daemon poke`) |
+| Subscribe to live Jira v7 events | `jira-cli events subscribe <id> --projects PROJ --interval-ms 5000` |
+| Stream or poll events | `jira-cli events stream --subscription <id>` or `jira-cli events poll --consumer <name> --auto-ack` |
+| Attach a push hook | `jira-cli hooks add <id> --kind exec\|http\|jsonl --subscription <id> ...` |
+| Apply a declarative workflow | `jira-cli workflow apply -f workflow.json` |
 | Anything else | `jira-cli invoke <tool> --args '<json>'`, see [Tool reference](tools.md) |
 
-For every option of every command see the [Command reference](commands.md).
+For every option of every command see the [Command reference](commands.md). For building custom event-driven workflows on top of `jira-cli`, see [Runtime service and live events](runtime.md).
 
 ## Output shapes
 
@@ -164,5 +169,6 @@ stderr, exit code 1:
 | `JIRA_CLI_TMP_DIR` | Temp results, default `~/.cache/jira-cli/tmp` |
 | `JIRA_CLI_KEYCHAIN_MODE` | `required` (default), `optional` or `disabled` |
 | `JIRA_CLI_KEYCHAIN_SERVICE` | Keychain service, default `com.khanglvm.jira-cli` |
+| `JIRA_CLI_DAEMON_SOCKET` | Runtime daemon Unix socket, default `~/.cache/jira-cli/daemon.sock` |
 
 jira-cli does not read `JIRA_USERNAME` or `JIRA_PASSWORD`; pass them to `profile add` as `--username` and `--password`. A profile must exist before any Jira command runs. Without one the error is `PROFILE_NOT_CONFIGURED`.

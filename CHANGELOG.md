@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+## 0.3.0
+
+- Rewrite `jira-cli` in Rust (`Cargo.toml`, `src/`) for sub-10ms startup, native TLS connection pooling (`rustls` with OS native root certificates), parallel `batch` read execution (`--concurrency`, `--sequential`), and full parity with all 0.2.x commands, flags, tool contracts, JSON output shapes, config files, and OS keychain entries.
+- Add the persistent runtime service (`jira-cli daemon start|stop|status|health|ping|poke|reload`) over a private Unix domain socket (`0600`) with optional bearer-authenticated loopback HTTP/SSE (`--http`), transparent CLI acceleration with single-flight read coalescing, write-through issue refresh on mutations, and silent fallback to direct HTTP when the daemon is not running (`--direct` bypass).
+- Add near-real-time Jira Server 7.x event infrastructure (`jira-cli events subscribe|unsubscribe|subscriptions|poll|ack|stream|changed|snapshots`) backed by a durable SQLite WAL journal with monotonic `seq` cursors, deterministic `dedupeKey`s, two-tier watermark probing, missing-key HTTP 400 stripping, comment/changelog pagination, and periodic sweeps for silent comment deletions.
+- Add open consumer extensibility (`jira-cli hooks add|list|remove|test|replay` for `exec`, `http` with HMAC-SHA256 signing, and `jsonl` sinks; `jira-cli workflow apply|export` declarative manifests; and `jira-cli profile preflight` neutral connectivity/VPN gates).
+- Upgrade `skill/jira-cli/SKILL.md` and `docs/runtime.md` so coding agents and consumers can build custom event-driven Jira workflows on top of `jira-cli` without modifying it.
+- Replace unit mocks with focused real E2E tests (`tests/e2e_cli.rs`, `tests/e2e_daemon.rs`) exercising the compiled binary, live daemon, Unix socket, HTTP SSE, and a local mock Jira Server 7.x.
+
 ## 0.2.4
 
 - Ship the current README and agent skill, so the npm page matches GitHub and
