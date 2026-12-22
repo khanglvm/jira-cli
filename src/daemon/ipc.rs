@@ -7,7 +7,57 @@ use serde_json::{Value, json};
 use std::io::Write;
 use std::path::Path;
 use std::time::Duration;
+#[cfg(unix)]
 use tokio::net::UnixStream;
+#[cfg(not(unix))]
+use tokio::net::TcpStream;
+
+#[cfg(unix)]
+type DaemonStream = UnixStream;
+#[cfg(not(unix))]
+type DaemonStream = TcpStream;
+
+async fn connect_daemon(socket_path: &Path, connect_timeout_ms: u64) -> AppResult<DaemonStream> {
+    #[cfg(unix)]
+    {
+        tokio::time::timeout(
+            Duration::from_millis(connect_timeout_ms),
+            UnixStream::connect(socket_path),
+        )
+        .await
+        .map_err(|_| AppError::cli_code("Daemon connection timed out", "DAEMON_UNAVAILABLE"))?
+        .map_err(|e| {
+            AppError::cli_code(
+                format!("Daemon unavailable at {}: {e}", socket_path.display()),
+                "DAEMON_UNAVAILABLE",
+            )
+        })
+    }
+    #[cfg(not(unix))]
+    {
+        let addr = std::fs::read_to_string(socket_path)
+            .map_err(|e| {
+                AppError::cli_code(
+                    format!("Daemon unavailable at {}: {e}", socket_path.display()),
+                    "DAEMON_UNAVAILABLE",
+                )
+            })?
+            .trim()
+            .to_string();
+        tokio::time::timeout(
+            Duration::from_millis(connect_timeout_ms),
+            TcpStream::connect(&addr),
+        )
+        .await
+        .map_err(|_| AppError::cli_code("Daemon connection timed out", "DAEMON_UNAVAILABLE"))?
+        .map_err(|e| {
+            AppError::cli_code(
+                format!("Daemon unavailable at {addr}: {e}"),
+                "DAEMON_UNAVAILABLE",
+            )
+        })
+    }
+}
 
 pub async fn unix_request_json(
     socket_path: &Path,
@@ -16,18 +66,7 @@ pub async fn unix_request_json(
     body: Option<Value>,
     timeout_ms: u64,
 ) -> AppResult<Value> {
-    let stream = tokio::time::timeout(
-        Duration::from_millis(timeout_ms.min(500)),
-        UnixStream::connect(socket_path),
-    )
-    .await
-    .map_err(|_| AppError::cli_code("Daemon connection timed out", "DAEMON_UNAVAILABLE"))?
-    .map_err(|e| {
-        AppError::cli_code(
-            format!("Daemon unavailable at {}: {e}", socket_path.display()),
-            "DAEMON_UNAVAILABLE",
-        )
-    })?;
+    let stream = connect_daemon(socket_path, timeout_ms.min(500)).await?;
 
     let io = TokioIo::new(stream);
     let (mut sender, conn) = hyper::client::conn::http1::handshake(io)
@@ -119,18 +158,7 @@ pub async fn stream_ndjson_to_stdout(
     max_events: Option<usize>,
     timeout_secs: Option<u64>,
 ) -> AppResult<usize> {
-    let stream = tokio::time::timeout(
-        Duration::from_millis(500),
-        UnixStream::connect(socket_path),
-    )
-    .await
-    .map_err(|_| AppError::cli_code("Daemon connection timed out", "DAEMON_UNAVAILABLE"))?
-    .map_err(|e| {
-        AppError::cli_code(
-            format!("Daemon unavailable at {}: {e}", socket_path.display()),
-            "DAEMON_UNAVAILABLE",
-        )
-    })?;
+    let stream = connect_daemon(socket_path, 500).await?;
 
     let io = TokioIo::new(stream);
     let (mut sender, conn) = hyper::client::conn::http1::handshake(io)

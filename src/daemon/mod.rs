@@ -253,18 +253,30 @@ pub async fn run_daemon(opts: DaemonOptions) -> AppResult<()> {
         shutdown_rx.clone(),
     );
 
-    let unix_router = build_router(Arc::clone(&state), false);
-    let unix_listener = tokio::net::UnixListener::bind(&opts.socket_path).map_err(|e| {
-        AppError::generic(format!(
-            "Failed to bind Unix socket {}: {e}",
-            opts.socket_path.display()
-        ))
-    })?;
+    let ipc_router = build_router(Arc::clone(&state), false);
     #[cfg(unix)]
-    {
+    let ipc_listener = {
+        let listener = tokio::net::UnixListener::bind(&opts.socket_path).map_err(|e| {
+            AppError::generic(format!(
+                "Failed to bind Unix socket {}: {e}",
+                opts.socket_path.display()
+            ))
+        })?;
         use std::os::unix::fs::PermissionsExt;
         let _ = std::fs::set_permissions(&opts.socket_path, std::fs::Permissions::from_mode(0o600));
-    }
+        listener
+    };
+    #[cfg(not(unix))]
+    let ipc_listener = {
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0")
+            .await
+            .map_err(|e| AppError::generic(format!("Failed to bind local IPC listener: {e}")))?;
+        let local_addr = listener
+            .local_addr()
+            .map_err(|e| AppError::generic(format!("Failed to read IPC listener address: {e}")))?;
+        std::fs::write(&opts.socket_path, format!("{local_addr}\n"))?;
+        listener
+    };
 
     // Optional loopback HTTP/SSE listener
     let http_handle = if let Some(ref addr) = opts.http_addr {
@@ -312,11 +324,11 @@ pub async fn run_daemon(opts: DaemonOptions) -> AppResult<()> {
         let _ = sig_tx.send(true);
     });
 
-    let mut unix_shutdown = shutdown_rx.clone();
-    axum::serve(unix_listener, unix_router)
+    let mut ipc_shutdown = shutdown_rx.clone();
+    axum::serve(ipc_listener, ipc_router)
         .with_graceful_shutdown(async move {
-            while !*unix_shutdown.borrow() {
-                if unix_shutdown.changed().await.is_err() {
+            while !*ipc_shutdown.borrow() {
+                if ipc_shutdown.changed().await.is_err() {
                     break;
                 }
             }

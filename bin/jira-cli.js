@@ -9,6 +9,7 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const binName = process.platform === "win32" ? "jira-cli.exe" : "jira-cli";
 const candidates = [
   process.env.JIRA_CLI_NATIVE_BIN,
+  path.join(root, "bin", "native", binName),
   path.join(root, "target", "release", binName),
   path.join(root, "bin", binName),
   path.join(process.env.HOME || "", ".local", "bin", binName),

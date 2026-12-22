@@ -9,6 +9,7 @@
   },
   "files": [
     "bin/",
+    "scripts/postinstall.mjs",
     "Cargo.toml",
     "Cargo.lock",
     "src/",
@@ -17,9 +18,10 @@
     "skill/"
   ],
   "scripts": {
-    "build": "cargo build --release",
-    "check": "cargo check && node scripts/docs-readme.mjs --check",
-    "test": "cargo test",
+    "postinstall": "node scripts/postinstall.mjs",
+    "build": "cargo build --release --locked",
+    "check": "cargo check --locked && node scripts/docs-readme.mjs --check",
+    "test": "cargo test --locked",
     "prepublishOnly": "npm run check && npm test"
   },
   "keywords": [

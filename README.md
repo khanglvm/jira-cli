@@ -37,7 +37,18 @@ The older `jira-agent` command is an alias for `jira-cli`.
 ## Install and connect
 
 <!-- docs:begin install.md -->
-Build or install the Rust `jira-cli` binary, then save a profile with your Jira address and login. It works on macOS, Linux, and Windows against self-hosted Jira Server 7.x.
+Install the native Rust `jira-cli` binary from npm or build it from source, then save a profile with your Jira address and login. It works on macOS, Linux, and Windows against self-hosted Jira Server 7.x.
+
+### Install via npm (prebuilt binary)
+
+Requires Node.js 18+:
+
+```sh
+npm install -g @khanglvm/jira-cli
+jira-cli --version
+```
+
+The package postinstall downloads the SHA-256 verified native Rust binary for your platform (`darwin-arm64`, `darwin-x64`, `linux-x64`, `linux-arm64`, `win32-x64`) from GitHub Releases and falls back to `cargo build --release` when needed.
 
 ### Build from source (Rust)
 
