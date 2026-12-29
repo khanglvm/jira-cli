@@ -1,16 +1,55 @@
 use crate::errors::{AppError, AppResult};
 use crate::utils::sanitize_file_token;
 use chrono::{DateTime, Duration, Utc};
+use redact_core::{JsonPolicy, Masker};
 use serde_json::{Value, json};
 use std::io::Write;
 use std::path::{Component, Path, PathBuf};
+use std::sync::Arc;
 
-#[derive(Debug, Clone)]
+#[derive(Clone)]
 pub struct ResultStore {
     pub tmp_dir: PathBuf,
     pub mode: String,
     pub inline_max_bytes: usize,
     pub pretty: bool,
+    pub masker: Option<Arc<Masker>>,
+}
+
+impl std::fmt::Debug for ResultStore {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("ResultStore")
+            .field("tmp_dir", &self.tmp_dir)
+            .field("mode", &self.mode)
+            .field("inline_max_bytes", &self.inline_max_bytes)
+            .field("pretty", &self.pretty)
+            .field("masker_enabled", &self.masker.is_some())
+            .finish()
+    }
+}
+
+fn jira_json_policy() -> JsonPolicy {
+    let mut policy = JsonPolicy::safe_defaults();
+    for field in [
+        "self",
+        "avatarUrls",
+        "created",
+        "updated",
+        "status",
+        "issueType",
+        "priority",
+        "projectKey",
+        "issueKey",
+        "file",
+        "hint",
+        "tool",
+        "mode",
+        "ok",
+        "stored",
+    ] {
+        policy.exclude_fields.push(field.into());
+    }
+    policy
 }
 
 impl ResultStore {
@@ -20,10 +59,27 @@ impl ResultStore {
             mode,
             inline_max_bytes,
             pretty,
+            masker: None,
         }
     }
 
+    pub fn with_masker(mut self, masker: Option<Arc<Masker>>) -> Self {
+        self.masker = masker;
+        self
+    }
+
     pub fn emit(&self, value: &Value, label: &str) -> AppResult<()> {
+        let mut owned;
+        let value = if let Some(ref masker) = self.masker {
+            owned = value.clone();
+            let report = masker.mask_json(&mut owned, &jira_json_policy());
+            if let Some(summary) = report.summary_line() {
+                eprintln!("{summary}");
+            }
+            &owned
+        } else {
+            value
+        };
         let serialized = if self.pretty {
             serde_json::to_string_pretty(value)?
         } else {

@@ -26,6 +26,7 @@ http-body-util = "0.1"
 hyper = { version = "1", features = ["client", "http1"] }
 hyper-util = { version = "0.1", features = ["tokio"] }
 keyring = { version = "3", features = ["apple-native", "windows-native", "sync-secret-service"] }
+redact-core = { git = "https://github.com/khanglvm/redact", tag = "v0.1.0", default-features = false }
 regex = "1.11"
 reqwest = { version = "0.12", default-features = false, features = ["json", "multipart", "rustls-tls-native-roots", "gzip", "http2", "stream"] }
 rusqlite = { version = "0.32", features = ["bundled"] }

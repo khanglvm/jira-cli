@@ -87,6 +87,18 @@ pub struct SharedOpts {
     /// Explicit runtime daemon Unix socket path
     #[arg(long, global = true)]
     pub daemon_socket: Option<PathBuf>,
+
+    /// Redaction preset, comma-separated pack IDs/paths, or "off" (default: secrets, credentials, strict PII)
+    #[arg(long, env = "JIRA_CLI_REDACT", global = true, default_value = "default")]
+    pub redact: String,
+
+    /// Disable output redaction
+    #[arg(long, global = true, default_value_t = false)]
+    pub no_redact: bool,
+
+    /// Optional TOML/JSON config file for custom redact packs and rules
+    #[arg(long, env = "JIRA_CLI_REDACT_CONFIG", global = true)]
+    pub redact_config: Option<PathBuf>,
 }
 
 impl SharedOpts {
@@ -132,6 +144,46 @@ impl SharedOpts {
         ensure_default_config_matches(&self.config_path())
     }
 
+    pub fn build_masker(&self) -> Option<Arc<redact_core::Masker>> {
+        let trimmed = self.redact.trim();
+        if self.no_redact
+            || trimmed.eq_ignore_ascii_case("off")
+            || trimmed.eq_ignore_ascii_case("none")
+            || trimmed.eq_ignore_ascii_case("false")
+            || trimmed == "0"
+        {
+            return None;
+        }
+        let mut builder = redact_core::Masker::builder()
+            .allow_pattern(r"\b[A-Z]{2,10}-\d{1,7}\b");
+        if let Some(ref cfg_path) = self.redact_config {
+            if let Ok(cfg) = redact_core::ConfigFile::from_file(cfg_path)
+                && let Ok(b) = builder.apply_config(cfg)
+            {
+                return b.build().ok().map(Arc::new);
+            }
+            return None;
+        }
+        if trimmed.eq_ignore_ascii_case("default") {
+            builder = builder
+                .use_preset("default")
+                .and_then(|b| b.use_pack("pii-vn"))
+                .ok()?
+                .disable_rule("vn-address")
+                .disable_rule("vn-phone-mobile");
+        } else if matches!(
+            trimmed.to_ascii_lowercase().as_str(),
+            "secrets" | "pii" | "strict"
+        ) {
+            builder = builder.use_preset(&trimmed.to_ascii_lowercase()).ok()?;
+        } else {
+            for part in trimmed.split(',').map(str::trim).filter(|s| !s.is_empty()) {
+                builder = builder.use_pack(part).ok()?;
+            }
+        }
+        builder.build().ok().map(Arc::new)
+    }
+
     pub fn result_store(&self) -> ResultStore {
         ResultStore::new(
             self.tmp_dir_path(),
@@ -139,6 +191,7 @@ impl SharedOpts {
             self.inline_max_bytes,
             self.pretty,
         )
+        .with_masker(self.build_masker())
     }
 }
 
